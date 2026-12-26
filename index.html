@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101522">
+<title>Anton Weer 3.0</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1220;--panel:#171f30;--panel2:#202b40;--yellow:#ffd329;--muted:#aab5c8;--white:#f7f8fb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#263650 0,#0d1220 48%);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--white);min-height:100vh}
+.wrap{max-width:760px;margin:auto;padding:22px 16px 40px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.brand{font-size:23px;font-weight:800;letter-spacing:.2px}.brand span{color:var(--yellow)}.pill{font-size:12px;color:var(--muted);border:1px solid #354258;border-radius:20px;padding:7px 10px}
+h1{font-size:18px;margin:0 0 12px}.search{display:flex;gap:8px;margin-bottom:16px}.search input{min-width:0;flex:1;background:#151e2e;border:1px solid #344158;border-radius:13px;color:white;padding:14px;font-size:16px;outline:none}.search input:focus{border-color:var(--yellow)}
+button{border:0;border-radius:13px;background:var(--yellow);color:#171717;font-weight:800;padding:0 17px;font-size:15px;cursor:pointer}
+.hint{font-size:12px;color:var(--muted);margin:-7px 0 18px}.hero{background:linear-gradient(145deg,#202e46,#151e2e);border:1px solid #35435b;border-radius:24px;padding:22px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:170px;height:170px;border-radius:50%;background:#ffd32912;right:-55px;top:-60px}
+.place{color:var(--muted);font-size:14px}.mainrow{display:flex;align-items:center;justify-content:space-between;gap:12px}.temp{font-size:70px;font-weight:750;line-height:1.1;letter-spacing:-4px}.condition{font-size:17px;margin-top:3px}.weathericon{font-size:66px;filter:drop-shadow(0 5px 12px #0005)}.feels{color:var(--muted);font-size:13px;margin-top:8px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}.metric{background:#ffffff0b;border:1px solid #ffffff10;border-radius:14px;padding:12px}.metric .label{font-size:11px;color:var(--muted)}.metric .value{font-size:16px;font-weight:700;margin-top:5px}
+.section{margin-top:24px}.sectionhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.sectionhead h2{font-size:17px;margin:0}.sectionhead span{font-size:12px;color:var(--muted)}
+.hours{display:flex;gap:10px;overflow-x:auto;padding-bottom:5px}.hour{min-width:78px;text-align:center;background:var(--panel);border:1px solid #29364d;border-radius:15px;padding:12px 8px}.hour .time,.day .date{font-size:12px;color:var(--muted)}.hour .ico{font-size:24px;margin:8px 0}.hour .t{font-weight:750}
+.days{display:grid;gap:8px}.day{display:grid;grid-template-columns:1fr 42px 1fr 65px;align-items:center;gap:8px;background:var(--panel);border:1px solid #29364d;border-radius:13px;padding:11px 13px}.day .ico{text-align:center;font-size:23px}.range{text-align:right;font-weight:700}.rain{text-align:right;color:#8dc8ff;font-size:12px}
+.status{color:var(--muted);font-size:13px;min-height:20px;margin:10px 2px}.foot{text-align:center;color:#718099;font-size:11px;margin-top:22px}
+@media(max-width:430px){.wrap{padding:18px 13px 30px}.temp{font-size:62px}.metrics{gap:7px}.metric{padding:10px 8px}.metric .value{font-size:14px}.day{grid-template-columns:1fr 34px 1fr 58px;padding:10px}.brand{font-size:21px}}
+
+.leaflet-wrap{background:var(--panel);border:1px solid #29364d;border-radius:18px;padding:10px}
+#weatherMap{height:320px;border-radius:13px;overflow:hidden;background:#dce4ec}
+.map-tools{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--muted);font-size:12px}
+.map-tools input{flex:1;accent-color:var(--yellow);min-width:0}
+.map-note{font-size:11px;color:var(--muted);line-height:1.45;margin:9px 2px 2px}
+.sun-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sun-card{background:var(--panel);border:1px solid #29364d;border-radius:15px;padding:15px}
+.sun-card .label{font-size:12px;color:var(--muted)}.sun-card .value{font-size:23px;font-weight:800;margin-top:5px}
+.alertbox{background:#202b40;border:1px solid #43516a;border-radius:16px;padding:15px;line-height:1.5;font-size:13px}
+.alertbox strong{display:block;color:var(--yellow);font-size:14px;margin-bottom:4px}
+.alertbox a{color:var(--yellow);font-weight:700}
+.leaflet-control-attribution{font-size:9px!important}
+@media(max-width:430px){#weatherMap{height:270px}.map-tools{gap:7px}.sun-card .value{font-size:21px}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div class="brand">ANTON <span>WEER</span></div><div class="pill">PERSOONLIJKE WEERAPP</div></header>
+  <h1>Waar wil je het weer zien?</h1>
+  <form class="search" id="form"><input id="postcode" inputmode="text" autocomplete="postal-code" maxlength="7" placeholder="Vul je postcode in, bijv. 3207 HE" aria-label="Postcode"><button type="submit">Bekijk</button></form>
+  <div class="hint">Nederlandse postcode · bijvoorbeeld 3207 HE</div>
+  <div class="status" id="status">Vul je postcode in om het actuele weer en de verwachting te laden.</div>
+  <section class="hero">
+    <div class="place" id="place">Jouw locatie</div>
+    <div class="mainrow"><div><div class="temp" id="temp">--°</div><div class="condition" id="condition">Weer wordt geladen</div><div class="feels" id="feels">Gevoelstemperatuur: --°</div></div><div class="weathericon" id="icon">🌤️</div></div>
+    <div class="metrics">
+      <div class="metric"><div class="label">WIND</div><div class="value" id="wind">-- km/u</div></div>
+      <div class="metric"><div class="label">REGENKANS</div><div class="value" id="rain">--%</div></div>
+      <div class="metric"><div class="label">LUCHTVOCHTIGHEID</div><div class="value" id="humidity">--%</div></div>
+      <div class="metric"><div class="label">WINDSTOTEN</div><div class="value" id="gust">-- km/u</div></div>
+      <div class="metric"><div class="label">WINDRICHTING</div><div class="value" id="winddir">--</div></div>
+    </div>
+  </section>
+  <section class="section"><div class="sectionhead"><h2>Komende uren</h2><span>Per uur</span></div><div class="hours" id="hours"></div></section>
+  <section class="section"><div class="sectionhead"><h2>7-daagse verwachting</h2><span>Vooruitblik</span></div><div class="days" id="days"></div></section>
+
+  <section class="section">
+    <div class="sectionhead"><h2>Regenradar in jouw buurt</h2><span>Live kaart</span></div>
+    <div class="leaflet-wrap">
+      <div id="weatherMap" aria-label="Interactieve weerkaart"></div>
+      <div class="map-tools"><span id="radarTime">KNMI-verwachting laden…</span><input id="radarSlider" type="range" min="0" max="24" step="1" value="0" aria-label="Neerslagverwachting tijdstip"></div>
+      <div class="map-note" id="radarCaption">Verwachting vanaf nu tot +120 minuten · bron: KNMI</div>
+      <div class="map-note">KNMI-neerslagnowcast: 5-minutenstappen tot 2 uur vooruit. Kies een tijdstip met de schuif. De voorspelling is een verwachting, geen zekerheid.</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="sectionhead"><h2>Zon vandaag</h2><span>Lokale tijd</span></div>
+    <div class="sun-grid">
+      <div class="sun-card"><div class="label">🌅 ZONSOPKOMST</div><div class="value" id="sunrise">--:--</div></div>
+      <div class="sun-card"><div class="label">🌇 ZONSONDERGANG</div><div class="value" id="sunset">--:--</div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="sectionhead"><h2>Weerwaarschuwing</h2><span>Lokale indicatie</span></div>
+    <div class="alertbox" id="alertBox"><strong>Weercheck</strong>De lokale weergegevens worden gecontroleerd…</div>
+  </section>
+
+  <div class="foot">Weer: Open-Meteo · Neerslagnowcast: KNMI · Kaart: OpenStreetMap · Locatie: PDOK<br>Controleer voor officiële waarschuwingen altijd het KNMI.</div>
+</div>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const $=id=>document.getElementById(id);
+let weatherMap=null, locationMarker=null, radarLayer=null, radarFrames=[];
+const weather={
+  0:["Zonnig","☀️"],1:["Overwegend zonnig","🌤️"],2:["Half bewolkt","⛅"],3:["Bewolkt","☁️"],
+  45:["Mist","🌫️"],48:["Aanvriezende mist","🌫️"],51:["Lichte motregen","🌦️"],53:["Motregen","🌦️"],55:["Dichte motregen","🌧️"],
+  56:["Lichte ijzel","🌧️"],57:["IJzel","🌧️"],61:["Lichte regen","🌦️"],63:["Regen","🌧️"],65:["Zware regen","🌧️"],
+  66:["Lichte ijzel","🌧️"],67:["IJzel","🌧️"],71:["Lichte sneeuw","🌨️"],73:["Sneeuw","🌨️"],75:["Zware sneeuw","❄️"],
+  77:["Sneeuwkorrels","🌨️"],80:["Lichte buien","🌦️"],81:["Buien","🌧️"],82:["Zware buien","⛈️"],85:["Sneeuwbuien","🌨️"],86:["Zware sneeuwbuien","❄️"],
+  95:["Onweer","⛈️"],96:["Onweer met hagel","⛈️"],99:["Zwaar onweer met hagel","⛈️"]
+};
+function desc(code){return weather[code]||["Wisselend","🌤️"]}
+function dayName(date,i){return i===0?"Vandaag":new Intl.DateTimeFormat("nl-NL",{weekday:"long"}).format(new Date(date))}
+function timeLabel(t){return t.slice(11,16)}
+
+function windDirection(deg){
+  if(!Number.isFinite(Number(deg))) return "--";
+  return ["N","NO","O","ZO","Z","ZW","W","NW"][Math.round(Number(deg)/45)%8];
+}
+function renderLocalAlert(current,daily){
+  const box=$("alertBox");
+  const gust=Number(current.wind_gusts_10m||0);
+  const code=Number(current.weather_code||0);
+  const rain=Number(daily.precipitation_probability_max?.[0]||0);
+  const notes=[];
+  if(gust>=75) notes.push("Er worden stevige windstoten gemeten/verwacht ("+Math.round(gust)+" km/u).");
+  if([95,96,99].includes(code)) notes.push("Er is onweer in de actuele weersituatie.");
+  if(rain>=80) notes.push("De neerslagkans loopt vandaag op tot "+rain+"%.");
+  if(notes.length){
+    box.innerHTML="<strong>⚠️ Let op – lokale weersignalen</strong>"+notes.join(" ")+"<br><small>Dit is een automatische indicatie op basis van de verwachting, geen officieel KNMI-alarm.</small><br><a href='https://www.knmi.nl/nederland-nu/weer/waarschuwingen' target='_blank' rel='noopener'>Bekijk officiële KNMI-waarschuwingen ↗</a>";
+  } else {
+    box.innerHTML="<strong>✓ Geen opvallende lokale signalen</strong>In de opgehaalde verwachting zijn op dit moment geen van onze ingestelde drempels bereikt. Dit betekent niet automatisch dat er geen officiële waarschuwing geldt.<br><a href='https://www.knmi.nl/nederland-nu/weer/waarschuwingen' target='_blank' rel='noopener'>Controleer de officiële KNMI-waarschuwingen ↗</a>";
+  }
+}
+async function ensureMap(lat,lon){
+  if(!window.L){$("radarTime").textContent="Kaartbibliotheek niet beschikbaar";return;}
+  if(!weatherMap){
+    weatherMap=L.map("weatherMap",{zoomControl:true}).setView([lat,lon],9);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(weatherMap);
+  } else {
+    weatherMap.setView([lat,lon],9);
+  }
+  if(locationMarker) locationMarker.remove();
+  locationMarker=L.marker([lat,lon]).addTo(weatherMap).bindPopup("Jouw gekozen postcode");
+  setTimeout(()=>weatherMap.invalidateSize(),150);
+}
+
+const KNMI_WMS="https://anonymous.api.dataplatform.knmi.nl/wms/adaguc-server";
+const KNMI_DATASET="radar_forecast_2.0a";
+const KNMI_LAYER="precipitation_nowcast";
+let knmiReferenceTime=null;
+function floorToFiveMinutes(date){
+  const d=new Date(date);
+  d.setUTCSeconds(0,0);
+  d.setUTCMinutes(Math.floor(d.getUTCMinutes()/5)*5);
+  return d;
+}
+function isoUtc(d){return d.toISOString().replace(".000","");}
+function updateKnmiFrame(step){
+  if(!weatherMap || !knmiReferenceTime) return;
+  const forecastTime=new Date(knmiReferenceTime.getTime()+step*5*60000);
+  const reference=isoUtc(knmiReferenceTime);
+  const valid=isoUtc(forecastTime);
+  const params={
+    layers:KNMI_LAYER,
+    format:"image/png",
+    transparent:true,
+    version:"1.3.0",
+    styles:"rainrate-blue-to-purple/nearest",
+    DATASET:KNMI_DATASET,
+    DIM_REFERENCE_TIME:reference,
+    TIME:valid
+  };
+  if(radarLayer) radarLayer.remove();
+  radarLayer=L.tileLayer.wms(KNMI_WMS,params).addTo(weatherMap);
+  const delta=step*5;
+  $("radarTime").textContent=delta===0?"Nu":("Over "+delta+" min");
+  $("radarCaption").textContent="KNMI-verwachting geldig om "+forecastTime.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+" · "+(delta===0?"actueel startmoment":"+"+delta+" minuten");
+}
+async function updateWeatherMap(lat,lon){
+  await ensureMap(lat,lon);
+  if(!window.L) return;
+  try{
+    // De KNMI-nowcast wordt in 5-minutenstappen gepubliceerd.
+    // Een referentietijd enkele minuten terug geeft de server gelegenheid de nieuwste run te publiceren.
+    knmiReferenceTime=floorToFiveMinutes(new Date(Date.now()-5*60000));
+    const slider=$("radarSlider");
+    slider.min=0;slider.max=24;slider.step=1;slider.value=0;
+    slider.oninput=()=>updateKnmiFrame(Number(slider.value));
+    updateKnmiFrame(0);
+  }catch(e){
+    $("radarTime").textContent="KNMI-radar tijdelijk niet beschikbaar";
+    $("radarCaption").textContent="Controleer later opnieuw of bekijk de KNMI-radar rechtstreeks.";
+  }
+}
+async function loadWeather(postcode){
+  $("status").textContent="Locatie opzoeken…";
+  const clean=postcode.toUpperCase().replace(/\s/g,"");
+  if(!/^[1-9][0-9]{3}[A-Z]{2}$/.test(clean)){throw new Error("Vul een geldige Nederlandse postcode in, bijvoorbeeld 3207HE.");}
+  const geo=await fetch("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q="+encodeURIComponent("postcode:"+clean)+"&fq=type:adres&rows=1");
+  if(!geo.ok)throw new Error("De postcode kon niet worden opgezocht.");
+  const gd=await geo.json();const doc=gd.response?.docs?.[0];
+  if(!doc)throw new Error("Deze postcode is niet gevonden. Controleer de invoer.");
+  const lat=Number(doc.centroide_ll?.match(/POINT\(([-\d.]+)\s+([-\d.]+)\)/)?.[2]);
+  const lon=Number(doc.centroide_ll?.match(/POINT\(([-\d.]+)\s+([-\d.]+)\)/)?.[1]);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))throw new Error("Geen kaartcoördinaten gevonden voor deze postcode.");
+  $("status").textContent="Weersverwachting ophalen…";
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_gusts_10m_max&forecast_days=7&timezone=Europe%2FAmsterdam`;
+  const r=await fetch(url);if(!r.ok)throw new Error("Weergegevens zijn tijdelijk niet beschikbaar.");
+  const d=await r.json(),c=d.current,dc=desc(c.weather_code);
+  $("place").textContent=doc.weergavenaam||clean;
+  $("temp").textContent=Math.round(c.temperature_2m)+"°";
+  $("condition").textContent=dc[0];$("icon").textContent=dc[1];
+  $("feels").textContent="Gevoelstemperatuur: "+Math.round(c.apparent_temperature)+"°";
+  $("wind").textContent=Math.round(c.wind_speed_10m)+" km/u";
+  $("rain").textContent=(d.hourly.precipitation_probability[0]??0)+"%";
+  $("humidity").textContent=c.relative_humidity_2m+"%";
+  $("gust").textContent=Math.round(c.wind_gusts_10m??0)+" km/u";
+  $("winddir").textContent=windDirection(c.wind_direction_10m);
+  $("sunrise").textContent=d.daily.sunrise?.[0]?.slice(11,16)??"--:--";
+  $("sunset").textContent=d.daily.sunset?.[0]?.slice(11,16)??"--:--";
+  renderLocalAlert(c,d);
+  await updateWeatherMap(lat,lon);
+  const now=new Date(c.time).getTime();
+  let start=d.hourly.time.findIndex(t=>new Date(t).getTime()>=now);if(start<0)start=0;
+  $("hours").innerHTML=Array.from({length:24},(_,i)=>{let j=start+i;if(j>=d.hourly.time.length)return "";
+    let w=desc(d.hourly.weather_code[j]);return `<div class="hour"><div class="time">${i===0?"Nu":timeLabel(d.hourly.time[j])}</div><div class="ico">${w[1]}</div><div class="t">${Math.round(d.hourly.temperature_2m[j])}°</div><div class="time">${d.hourly.precipitation_probability[j]??0}% regen</div></div>`;
+  }).join("");
+  $("days").innerHTML=d.daily.time.map((date,i)=>{let w=desc(d.daily.weather_code[i]);return `<div class="day"><div class="date">${dayName(date,i)}</div><div class="ico">${w[1]}</div><div>${Math.round(d.daily.temperature_2m_min[i])}° / ${Math.round(d.daily.temperature_2m_max[i])}°</div><div class="rain">${d.daily.precipitation_probability_max[i]??0}% regen</div></div>`}).join("");
+  $("status").textContent="Bijgewerkt: "+new Intl.DateTimeFormat("nl-NL",{hour:"2-digit",minute:"2-digit"}).format(new Date())+" · "+clean;
+  localStorage.setItem("antonWeerPostcode",clean);
+}
+$("form").addEventListener("submit",async e=>{e.preventDefault();try{await loadWeather($("postcode").value)}catch(err){$("status").textContent=err.message}});
+const saved=localStorage.getItem("antonWeerPostcode");if(saved){$("postcode").value=saved;loadWeather(saved).catch(e=>$("status").textContent=e.message)}
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body></html>

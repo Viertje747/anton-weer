@@ -1,0 +1,19 @@
+ANTON WEER 3.0
+
+Nieuw in versie 3.0:
+- RainViewer-historische radar vervangen door KNMI radar_forecast versie 2.0 WMS-nowcast.
+- Neerslagverwachting in 5-minutenstappen tot 120 minuten vooruit.
+- Schuifregelaar om tijdstippen van nu tot +2 uur te kiezen.
+- Bestaande postcodeweergave, uurverwachting, 7-daagse verwachting, wind, windstoten, zon en lokale weeralarm-indicatie behouden.
+
+Databron:
+KNMI dataset radar_forecast versie 2.0, WMS-datasetnaam radar_forecast_2.0a.
+Laag: precipitation_nowcast.
+Licentie dataset: Creative Commons Attribution 4.0.
+De anonieme KNMI WMS heeft een gedeelde quota en rate limit; bij tijdelijke onbeschikbaarheid kan de kaart leeg blijven.
+
+Belangrijk:
+- Dit is een nowcast en geen garantie dat regen exact op de voorspelde plek/tijd valt.
+- De waarschuwing in de app is een eenvoudige indicatie, geen officieel KNMI-alarm.
+- De app heeft internet nodig.
+- HTTPS-hosting is nodig om hem als PWA op Android te installeren.
