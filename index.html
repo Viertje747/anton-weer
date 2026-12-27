@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101522">
-<title>Anton Weer 3.0</title>
+<title>Anton Weer 4.1</title>
 <link rel="manifest" href="manifest.json">
 <style>
 :root{color-scheme:dark;--bg:#0d1220;--panel:#171f30;--panel2:#202b40;--yellow:#ffd329;--muted:#aab5c8;--white:#f7f8fb}
@@ -26,7 +26,7 @@ button{border:0;border-radius:13px;background:var(--yellow);color:#171717;font-w
 .leaflet-wrap{background:var(--panel);border:1px solid #29364d;border-radius:18px;padding:10px}
 #weatherMap{height:320px;border-radius:13px;overflow:hidden;background:#dce4ec}
 .map-tools{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--muted);font-size:12px}
-.map-tools input{flex:1;accent-color:var(--yellow);min-width:0}
+.map-tools input{flex:1;accent-color:var(--yellow);min-width:0}.radar-play{min-height:38px;padding:0 13px;white-space:nowrap;font-size:13px}
 .map-note{font-size:11px;color:var(--muted);line-height:1.45;margin:9px 2px 2px}
 .sun-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sun-card{background:var(--panel);border:1px solid #29364d;border-radius:15px;padding:15px}
@@ -43,8 +43,9 @@ button{border:0;border-radius:13px;background:var(--yellow);color:#171717;font-w
 <div class="wrap">
   <header class="top"><div class="brand">ANTON <span>WEER</span></div><div class="pill">PERSOONLIJKE WEERAPP</div></header>
   <h1>Waar wil je het weer zien?</h1>
-  <form class="search" id="form"><input id="postcode" inputmode="text" autocomplete="postal-code" maxlength="7" placeholder="Vul je postcode in, bijv. 3207 HE" aria-label="Postcode"><button type="submit">Bekijk</button></form>
-  <div class="hint">Nederlandse postcode · bijvoorbeeld 3207 HE</div>
+  <form class="search" id="form"><input id="postcode" inputmode="text" autocomplete="off" maxlength="80" placeholder="Postcode of plaatsnaam, bijv. 3207 HE of Bonaire" aria-label="Postcode of plaatsnaam"><button type="submit">Bekijk</button></form>
+  <div class="search" style="margin-top:-7px"><button type="button" id="myLocation" style="width:100%;min-height:44px">◎ Gebruik mijn locatie</button></div>
+  <div class="hint">Zoek op Nederlandse postcode, plaatsnaam of gebruik de GPS-locatie van je telefoon.</div>
   <div class="status" id="status">Vul je postcode in om het actuele weer en de verwachting te laden.</div>
   <section class="hero">
     <div class="place" id="place">Jouw locatie</div>
@@ -64,7 +65,7 @@ button{border:0;border-radius:13px;background:var(--yellow);color:#171717;font-w
     <div class="sectionhead"><h2>Regenradar in jouw buurt</h2><span>Live kaart</span></div>
     <div class="leaflet-wrap">
       <div id="weatherMap" aria-label="Interactieve weerkaart"></div>
-      <div class="map-tools"><span id="radarTime">KNMI-verwachting laden…</span><input id="radarSlider" type="range" min="0" max="24" step="1" value="0" aria-label="Neerslagverwachting tijdstip"></div>
+      <div class="map-tools"><span id="radarTime">KNMI-verwachting laden…</span><input id="radarSlider" type="range" min="0" max="24" step="1" value="0" aria-label="Neerslagverwachting tijdstip"><button type="button" class="radar-play" id="radarPlay" aria-pressed="false">▶ Afspelen</button></div>
       <div class="map-note" id="radarCaption">Verwachting vanaf nu tot +120 minuten · bron: KNMI</div>
       <div class="map-note">KNMI-neerslagnowcast: 5-minutenstappen tot 2 uur vooruit. Kies een tijdstip met de schuif. De voorspelling is een verwachting, geen zekerheid.</div>
     </div>
@@ -89,7 +90,7 @@ button{border:0;border-radius:13px;background:var(--yellow);color:#171717;font-w
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
 const $=id=>document.getElementById(id);
-let weatherMap=null, locationMarker=null, radarLayer=null, radarFrames=[];
+let weatherMap=null, locationMarker=null, radarLayer=null, radarFrames=[], radarTimer=null;
 const weather={
   0:["Zonnig","☀️"],1:["Overwegend zonnig","🌤️"],2:["Half bewolkt","⛅"],3:["Bewolkt","☁️"],
   45:["Mist","🌫️"],48:["Aanvriezende mist","🌫️"],51:["Lichte motregen","🌦️"],53:["Motregen","🌦️"],55:["Dichte motregen","🌧️"],
@@ -132,7 +133,7 @@ async function ensureMap(lat,lon){
     weatherMap.setView([lat,lon],9);
   }
   if(locationMarker) locationMarker.remove();
-  locationMarker=L.marker([lat,lon]).addTo(weatherMap).bindPopup("Jouw gekozen postcode");
+  locationMarker=L.marker([lat,lon]).addTo(weatherMap).bindPopup("Gekozen locatie");
   setTimeout(()=>weatherMap.invalidateSize(),150);
 }
 
@@ -147,6 +148,25 @@ function floorToFiveMinutes(date){
   return d;
 }
 function isoUtc(d){return d.toISOString().replace(".000","");}
+function stopRadarAnimation(){
+  if(radarTimer!==null){clearInterval(radarTimer);radarTimer=null;}
+  const button=$("radarPlay");
+  if(button){button.textContent="▶ Afspelen";button.setAttribute("aria-pressed","false");}
+}
+function toggleRadarAnimation(){
+  if(radarTimer!==null){stopRadarAnimation();return;}
+  if(!weatherMap || !knmiReferenceTime)return;
+  const slider=$("radarSlider");
+  if(Number(slider.value)>=24)slider.value=0;
+  $("radarPlay").textContent="Ⅱ Pauzeren";
+  $("radarPlay").setAttribute("aria-pressed","true");
+  radarTimer=setInterval(()=>{
+    let next=Number(slider.value)+1;
+    if(next>24)next=0;
+    slider.value=String(next);
+    updateKnmiFrame(next);
+  },850);
+}
 function updateKnmiFrame(step){
   if(!weatherMap || !knmiReferenceTime) return;
   const forecastTime=new Date(knmiReferenceTime.getTime()+step*5*60000);
@@ -178,28 +198,45 @@ async function updateWeatherMap(lat,lon){
     const slider=$("radarSlider");
     slider.min=0;slider.max=24;slider.step=1;slider.value=0;
     slider.oninput=()=>updateKnmiFrame(Number(slider.value));
+    $("radarPlay").onclick=toggleRadarAnimation;
     updateKnmiFrame(0);
   }catch(e){
     $("radarTime").textContent="KNMI-radar tijdelijk niet beschikbaar";
     $("radarCaption").textContent="Controleer later opnieuw of bekijk de KNMI-radar rechtstreeks.";
   }
 }
-async function loadWeather(postcode){
+async function loadWeather(query){
   $("status").textContent="Locatie opzoeken…";
-  const clean=postcode.toUpperCase().replace(/\s/g,"");
-  if(!/^[1-9][0-9]{3}[A-Z]{2}$/.test(clean)){throw new Error("Vul een geldige Nederlandse postcode in, bijvoorbeeld 3207HE.");}
-  const geo=await fetch("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q="+encodeURIComponent("postcode:"+clean)+"&fq=type:adres&rows=1");
-  if(!geo.ok)throw new Error("De postcode kon niet worden opgezocht.");
-  const gd=await geo.json();const doc=gd.response?.docs?.[0];
-  if(!doc)throw new Error("Deze postcode is niet gevonden. Controleer de invoer.");
-  const lat=Number(doc.centroide_ll?.match(/POINT\(([-\d.]+)\s+([-\d.]+)\)/)?.[2]);
-  const lon=Number(doc.centroide_ll?.match(/POINT\(([-\d.]+)\s+([-\d.]+)\)/)?.[1]);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon))throw new Error("Geen kaartcoördinaten gevonden voor deze postcode.");
+  const clean=query.trim();
+  if(!clean)throw new Error("Vul een postcode of plaatsnaam in.");
+  let lat,lon,displayName=clean,storageKey=clean;
+  const compact=clean.toUpperCase().replace(/\s/g,"");
+  if(/^[1-9][0-9]{3}[A-Z]{2}$/.test(compact)){
+    const geo=await fetch("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q="+encodeURIComponent("postcode:"+compact)+"&fq=type:adres&rows=1");
+    if(!geo.ok)throw new Error("De postcode kon niet worden opgezocht.");
+    const gd=await geo.json();const doc=gd.response?.docs?.[0];
+    if(!doc)throw new Error("Deze postcode is niet gevonden. Controleer de invoer.");
+    lat=Number(doc.centroide_ll?.match(/POINT\(([-\d.]+)\s+([-\d.]+)\)/)?.[2]);
+    lon=Number(doc.centroide_ll?.match(/POINT\(([-\d.]+)\s+([-\d.]+)\)/)?.[1]);
+    displayName=doc.weergavenaam||compact;storageKey=compact;
+  }else{
+    const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(clean)+"&count=1&language=nl&format=json");
+    if(!geo.ok)throw new Error("De plaatsnaam kon niet worden opgezocht.");
+    const gd=await geo.json();const place=gd.results?.[0];
+    if(!place)throw new Error("Deze plaats is niet gevonden. Probeer een andere schrijfwijze.");
+    lat=Number(place.latitude);lon=Number(place.longitude);
+    displayName=[place.name,place.admin1,place.country].filter(Boolean).join(", ");
+    storageKey=clean;
+  }
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))throw new Error("Geen geldige coördinaten gevonden.");
+  await renderWeatherAt(lat,lon,displayName,storageKey);
+}
+async function renderWeatherAt(lat,lon,displayName,storageKey){
   $("status").textContent="Weersverwachting ophalen…";
   const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_gusts_10m_max&forecast_days=7&timezone=Europe%2FAmsterdam`;
   const r=await fetch(url);if(!r.ok)throw new Error("Weergegevens zijn tijdelijk niet beschikbaar.");
   const d=await r.json(),c=d.current,dc=desc(c.weather_code);
-  $("place").textContent=doc.weergavenaam||clean;
+  $("place").textContent=displayName;
   $("temp").textContent=Math.round(c.temperature_2m)+"°";
   $("condition").textContent=dc[0];$("icon").textContent=dc[1];
   $("feels").textContent="Gevoelstemperatuur: "+Math.round(c.apparent_temperature)+"°";
@@ -218,11 +255,24 @@ async function loadWeather(postcode){
     let w=desc(d.hourly.weather_code[j]);return `<div class="hour"><div class="time">${i===0?"Nu":timeLabel(d.hourly.time[j])}</div><div class="ico">${w[1]}</div><div class="t">${Math.round(d.hourly.temperature_2m[j])}°</div><div class="time">${d.hourly.precipitation_probability[j]??0}% regen</div></div>`;
   }).join("");
   $("days").innerHTML=d.daily.time.map((date,i)=>{let w=desc(d.daily.weather_code[i]);return `<div class="day"><div class="date">${dayName(date,i)}</div><div class="ico">${w[1]}</div><div>${Math.round(d.daily.temperature_2m_min[i])}° / ${Math.round(d.daily.temperature_2m_max[i])}°</div><div class="rain">${d.daily.precipitation_probability_max[i]??0}% regen</div></div>`}).join("");
-  $("status").textContent="Bijgewerkt: "+new Intl.DateTimeFormat("nl-NL",{hour:"2-digit",minute:"2-digit"}).format(new Date())+" · "+clean;
-  localStorage.setItem("antonWeerPostcode",clean);
+  $("status").textContent="Bijgewerkt: "+new Intl.DateTimeFormat("nl-NL",{hour:"2-digit",minute:"2-digit"}).format(new Date())+" · "+displayName;
+  if(storageKey!=="GPS"){$("postcode").value=storageKey;localStorage.setItem("antonWeerLocation",storageKey);}
+  else {$("postcode").value="Mijn locatie";localStorage.setItem("antonWeerLocation","");}
 }
 $("form").addEventListener("submit",async e=>{e.preventDefault();try{await loadWeather($("postcode").value)}catch(err){$("status").textContent=err.message}});
-const saved=localStorage.getItem("antonWeerPostcode");if(saved){$("postcode").value=saved;loadWeather(saved).catch(e=>$("status").textContent=e.message)}
+$("myLocation").addEventListener("click",()=>{
+  if(!navigator.geolocation){$("status").textContent="Locatiebepaling wordt niet ondersteund door deze browser.";return;}
+  $("status").textContent="Je locatie wordt opgevraagd…";
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    try{await loadWeatherCoordinates(pos.coords.latitude,pos.coords.longitude,"Mijn locatie");}
+    catch(err){$("status").textContent=err.message;}
+  },err=>{$("status").textContent=err.code===1?"Geen toestemming voor locatie. Sta locatiegebruik toe in je browser.":"Je locatie kon niet worden bepaald. Probeer het opnieuw.";},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+});
+async function loadWeatherCoordinates(lat,lon,label){
+  $("status").textContent="Weersverwachting voor je locatie ophalen…";
+  await renderWeatherAt(lat,lon,label,"GPS");
+}
+const saved=localStorage.getItem("antonWeerLocation")||localStorage.getItem("antonWeerPostcode");if(saved){$("postcode").value=saved;loadWeather(saved).catch(e=>$("status").textContent=e.message)}
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
 </body></html>

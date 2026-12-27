@@ -17,3 +17,7 @@ Belangrijk:
 - De waarschuwing in de app is een eenvoudige indicatie, geen officieel KNMI-alarm.
 - De app heeft internet nodig.
 - HTTPS-hosting is nodig om hem als PWA op Android te installeren.
+
+Versie 4.0: regenradar heeft nu een knop Afspelen/Pauzeren. De animatie loopt automatisch door de 25 KNMI-stappen (0 t/m 120 minuten) en herhaalt daarna.
+
+Versie 4.1: locatie zoeken via Nederlandse postcode, plaatsnaam (wereldwijd) of GPS-locatie via de knop 'Gebruik mijn locatie'. GPS vereist toestemming en HTTPS.
