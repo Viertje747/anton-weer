@@ -21,3 +21,5 @@ Belangrijk:
 Versie 4.0: regenradar heeft nu een knop Afspelen/Pauzeren. De animatie loopt automatisch door de 25 KNMI-stappen (0 t/m 120 minuten) en herhaalt daarna.
 
 Versie 4.1: locatie zoeken via Nederlandse postcode, plaatsnaam (wereldwijd) of GPS-locatie via de knop 'Gebruik mijn locatie'. GPS vereist toestemming en HTTPS.
+
+Versie 4.2: plaatsherkenning verbeterd voor Kralendijk/Bonaire; bij Bonaire wordt de treffer in Caribisch Nederland voorrang gegeven boven gelijknamige plaatsen in de VS.

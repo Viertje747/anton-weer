@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101522">
-<title>Anton Weer 4.1</title>
+<title>Anton Weer 4.2</title>
 <link rel="manifest" href="manifest.json">
 <style>
 :root{color-scheme:dark;--bg:#0d1220;--panel:#171f30;--panel2:#202b40;--yellow:#ffd329;--muted:#aab5c8;--white:#f7f8fb}
@@ -220,10 +220,20 @@ async function loadWeather(query){
     lon=Number(doc.centroide_ll?.match(/POINT\(([-\d.]+)\s+([-\d.]+)\)/)?.[1]);
     displayName=doc.weergavenaam||compact;storageKey=compact;
   }else{
-    const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(clean)+"&count=1&language=nl&format=json");
+    // Bij "Kralendijk Bonaire" zoeken we op de plaatsnaam zelf.
+    // Bonaire komt ook voor als plaatsnaam in Georgia (VS), dus kies
+    // bij Bonaire expliciet de geografische treffer in Caribisch Nederland.
+    const mentionsBonaire=/bonaire|kralendijk/i.test(clean);
+    const searchName=/kralendijk/i.test(clean)?"Kralendijk":clean;
+    const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(searchName)+"&count=10&language=nl&format=json");
     if(!geo.ok)throw new Error("De plaatsnaam kon niet worden opgezocht.");
-    const gd=await geo.json();const place=gd.results?.[0];
-    if(!place)throw new Error("Deze plaats is niet gevonden. Probeer een andere schrijfwijze.");
+    const gd=await geo.json();
+    const results=gd.results||[];
+    const place=mentionsBonaire
+      ? (results.find(x=>String(x.country_code||"").toUpperCase()==="BQ")
+        ||results.find(x=>/bonaire|caribbean netherlands|sint eustatius/i.test(String(x.country||"")+" "+String(x.admin1||""))))
+      : (results.find(x=>String(x.name||"").toLowerCase()===searchName.toLowerCase())||results[0]);
+    if(!place)throw new Error("Deze plaats is niet gevonden. Probeer bijvoorbeeld Kralendijk of Bonaire.");
     lat=Number(place.latitude);lon=Number(place.longitude);
     displayName=[place.name,place.admin1,place.country].filter(Boolean).join(", ");
     storageKey=clean;
