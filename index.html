@@ -166,27 +166,22 @@ function toggleRadarAnimation(){
     slider.value=String(next);
     updateKnmiFrame(next);
   },850);
-}
-function updateKnmiFrame(step){
-  if(!weatherMap || !knmiReferenceTime) return;
-  const forecastTime=new Date(knmiReferenceTime.getTime()+step*5*60000);
-  const reference=isoUtc(knmiReferenceTime);
-  const valid=isoUtc(forecastTime);
-  const params={
-    layers:KNMI_LAYER,
-    format:"image/png",
-    transparent:true,
-    version:"1.3.0",
-    styles:"rainrate-blue-to-purple/nearest",
-    DATASET:KNMI_DATASET,
-    DIM_REFERENCE_TIME:reference,
-    TIME:valid
-  };
+}function updateKnmiFrame(step){
+  if(!weatherMap) return;
+
   if(radarLayer) radarLayer.remove();
-  radarLayer=L.tileLayer.wms(KNMI_WMS,params).addTo(weatherMap);
-  const delta=step*5;
-  $("radarTime").textContent=delta===0?"Nu":("Over "+delta+" min");
-  $("radarCaption").textContent="KNMI-verwachting geldig om "+forecastTime.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+" · "+(delta===0?"actueel startmoment":"+"+delta+" minuten");
+
+  radarLayer=L.tileLayer(
+    "https://anton-weer-api.antonelvira.workers.dev/radar/{z}/{x}/{y}",
+    {
+      opacity:0.65,
+      maxZoom:15,
+      attribution:"Weather radar © AccuWeather"
+    }
+  ).addTo(weatherMap);
+
+  $("#radarTime").textContent="Actuele radar";
+  $("#radarCaption").textContent="Wereldwijde neerslagradar via Azure Maps";
 }
 async function updateWeatherMap(lat,lon){
   await ensureMap(lat,lon);
