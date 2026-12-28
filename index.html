@@ -219,15 +219,20 @@ async function updateWeatherMap(lat,lon){
 
       if(response.ok){
         const data=await response.json();
-        if(data.attribution && data.attribution!==azureAttributionText){
-          if(azureAttributionText){
-            weatherMap.attributionControl.removeAttribution(azureAttributionText);
-          }
-          azureAttributionText=data.attribution;
-          weatherMap.attributionControl.addAttribution(azureAttributionText);
+        const attribution=Array.isArray(data.copyrights)
+  ?data.copyrights.join(" · ")
+  :(data.attribution || "");
+
+if(attribution && attribution!==azureAttributionText){
+  if(azureAttributionText){
+    weatherMap.attributionControl.removeAttribution(azureAttributionText);
+  }
+  azureAttributionText=attribution;
+  weatherMap.attributionControl.addAttribution(azureAttributionText);
+}
         }
-      }
-    }catch(e){
+      
+  }catch(e){
       console.warn("Azure radar attribution niet beschikbaar:",e);
     }
 
