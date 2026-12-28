@@ -137,25 +137,26 @@ async function ensureMap(lat,lon){
   setTimeout(()=>weatherMap.invalidateSize(),150);
 }
 
-const KNMI_WMS="https://anonymous.api.dataplatform.knmi.nl/wms/adaguc-server";
-const KNMI_DATASET="radar_forecast_2.0a";
-const KNMI_LAYER="precipitation_nowcast";
-let knmiReferenceTime=null;
+const AZURE_RADAR_URL="https://anton-weer-api.antonelvira.workers.dev";
+let radarReferenceTime=null;
+let azureAttributionText=null;
+
 function floorToFiveMinutes(date){
   const d=new Date(date);
   d.setUTCSeconds(0,0);
   d.setUTCMinutes(Math.floor(d.getUTCMinutes()/5)*5);
   return d;
 }
-function isoUtc(d){return d.toISOString().replace(".000","");}
+
 function stopRadarAnimation(){
   if(radarTimer!==null){clearInterval(radarTimer);radarTimer=null;}
   const button=$("radarPlay");
   if(button){button.textContent="▶ Afspelen";button.setAttribute("aria-pressed","false");}
 }
+
 function toggleRadarAnimation(){
   if(radarTimer!==null){stopRadarAnimation();return;}
-  if(!weatherMap || !knmiReferenceTime)return;
+  if(!weatherMap || !radarReferenceTime)return;
   const slider=$("radarSlider");
   if(Number(slider.value)>=24)slider.value=0;
   $("radarPlay").textContent="Ⅱ Pauzeren";
@@ -167,42 +168,73 @@ function toggleRadarAnimation(){
     updateKnmiFrame(next);
   },850);
 }
+
 function updateKnmiFrame(step){
-  if(!weatherMap || !knmiReferenceTime) return;
-  const forecastTime=new Date(knmiReferenceTime.getTime()+step*5*60000);
-  const reference=isoUtc(knmiReferenceTime);
-  const valid=isoUtc(forecastTime);
-  const params={
-    layers:KNMI_LAYER,
-    format:"image/png",
-    transparent:true,
-    version:"1.3.0",
-    styles:"rainrate-blue-to-purple/nearest",
-    DATASET:KNMI_DATASET,
-    DIM_REFERENCE_TIME:reference,
-    TIME:valid
-  };
-  if(radarLayer) radarLayer.remove();
-  radarLayer=L.tileLayer.wms(KNMI_WMS,params).addTo(weatherMap);
+  if(!weatherMap || !radarReferenceTime)return;
+
+  const forecastTime=new Date(radarReferenceTime.getTime()+step*5*60000);
+  const timestamp=encodeURIComponent(forecastTime.toISOString());
+
+  if(radarLayer)radarLayer.remove();
+
+  const tileUrl=AZURE_RADAR_URL+"/radar/{z}/{x}/{y}?timeStamp="+timestamp;
+  radarLayer=L.tileLayer(tileUrl,{
+    opacity:0.65,
+    maxZoom:19,
+    maxNativeZoom:15
+  }).addTo(weatherMap);
+
   const delta=step*5;
   $("radarTime").textContent=delta===0?"Nu":("Over "+delta+" min");
-  $("radarCaption").textContent="KNMI-verwachting geldig om "+forecastTime.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+" · "+(delta===0?"actueel startmoment":"+"+delta+" minuten");
+  $("radarCaption").textContent="Azure Maps-radar geldig om "+
+    forecastTime.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})+
+    " · "+(delta===0?"actueel":"+"+delta+" minuten");
 }
+
 async function updateWeatherMap(lat,lon){
   await ensureMap(lat,lon);
-  if(!window.L) return;
+  if(!window.L)return;
+
   try{
-    // De KNMI-nowcast wordt in 5-minutenstappen gepubliceerd.
-    // Een referentietijd enkele minuten terug geeft de server gelegenheid de nieuwste run te publiceren.
-    knmiReferenceTime=floorToFiveMinutes(new Date(Date.now()-5*60000));
+    radarReferenceTime=floorToFiveMinutes(new Date());
+
     const slider=$("radarSlider");
-    slider.min=0;slider.max=24;slider.step=1;slider.value=0;
+    slider.min=0;
+    slider.max=24;
+    slider.step=1;
+    slider.value=0;
     slider.oninput=()=>updateKnmiFrame(Number(slider.value));
     $("radarPlay").onclick=toggleRadarAnimation;
+
     updateKnmiFrame(0);
+
+    try{
+      const b=weatherMap.getBounds();
+      const bounds=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(",");
+      const response=await fetch(
+        AZURE_RADAR_URL+"/attribution?zoom="+
+        Math.min(weatherMap.getZoom(),15)+
+        "&bounds="+encodeURIComponent(bounds)
+      );
+
+      if(response.ok){
+        const data=await response.json();
+        if(data.attribution && data.attribution!==azureAttributionText){
+          if(azureAttributionText){
+            weatherMap.attributionControl.removeAttribution(azureAttributionText);
+          }
+          azureAttributionText=data.attribution;
+          weatherMap.attributionControl.addAttribution(azureAttributionText);
+        }
+      }
+    }catch(e){
+      console.warn("Azure radar attribution niet beschikbaar:",e);
+    }
+
   }catch(e){
-    $("radarTime").textContent="KNMI-radar tijdelijk niet beschikbaar";
-    $("radarCaption").textContent="Controleer later opnieuw of bekijk de KNMI-radar rechtstreeks.";
+    $("radarTime").textContent="Azure Maps-radar tijdelijk niet beschikbaar";
+    $("radarCaption").textContent="Controleer later opnieuw.";
+    console.error(e);
   }
 }
 async function loadWeather(query){
