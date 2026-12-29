@@ -5,6 +5,29 @@
   "display": "standalone",
   "background_color": "#0d1220",
   "theme_color": "#101522",
-  "description": "Persoonlijke weerapp met KNMI-neerslagverwachting",
-  "icons": []
+  "description": "Persoonlijke weerapp met neerslagverwachting",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }
